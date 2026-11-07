@@ -81,21 +81,53 @@
 
 ## installing packages
   
+## One-line strings in mfts_{add,remove}_apt_repositories are deleted from the legacy
+## *.list files (written by the former apt_repository task) and managed as deb822 *.sources files.
+- name: find legacy one-line apt source files
+  become: true
+  find:
+    paths: ["/etc/apt", "/etc/apt/sources.list.d"]
+    patterns: "*.list"
+  register: mfts_apt_list_files
+  when: (mfts_add_apt_repositories + mfts_remove_apt_repositories) | select("string") | length > 0
+
+- name: remove legacy one-line apt repository info
+  become: true
+  lineinfile:
+    path: "{{ item.0 }}"
+    regexp: "{{ item.1 | mfts_one_line_regex }}"
+    state: absent
+  loop: "{{ mfts_apt_list_files.files | default([]) | map(attribute='path')
+            | product((mfts_add_apt_repositories + mfts_remove_apt_repositories) | select('string')) | list }}"
+  register: result
+
 - name: setup apt repository info
   become: true
-  apt_repository:
-    repo: "{{ item }}"
+  deb822_repository:
+    name: "{{ item.name }}"
+    types: "{{ item.types | default(omit) }}"
+    uris: "{{ item.uris }}"
+    suites: "{{ item.suites }}"
+    components: "{{ item.components | default(omit) }}"
+    architectures: "{{ item.architectures | default(omit) }}"
+    languages: "{{ item.languages | default(omit) }}"
+    targets: "{{ item.targets | default(omit) }}"
+    signed_by: "{{ item.signed_by | default(omit) }}"
+    trusted: "{{ item.trusted | default(omit) }}"
+    enabled: "{{ item.enabled | default(omit) }}"
+    install_python_debian: true
     state: present
-  with_items:
-    - "{{ mfts_add_apt_repositories }}"
+  loop: "{{ mfts_add_apt_repositories | mfts_deb822_repos }}"
+  register: result
 
 - name: remove apt repository info
   become: true
-  apt_repository:
-    repo: "{{ item }}"
+  deb822_repository:
+    name: "{{ item.name }}"
+    install_python_debian: true
     state: absent
-  with_items:
-    - "{{ mfts_remove_apt_repositories }}"
+  loop: "{{ mfts_remove_apt_repositories | mfts_deb822_repos }}"
+  register: result
 
 - name: install remaining packages
   become: true

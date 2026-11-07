@@ -14,11 +14,12 @@ mfts_packages:
   - cron-apt
   - openssh-server
 
-## setup apt repository info
-## (e.g. [ "deb http://... bionic main", "deb ..." ])
+## setup apt repository info by the deb822_repository module
+## e.g. - { name: "docker", uris: "https://download.docker.com/linux/ubuntu", suites: "noble", components: "stable", signed_by: "/etc/apt/keyrings/docker.asc" }
+##      - "deb [arch=amd64 signed-by=/etc/apt/keyrings/foo.asc] https://... noble main"  ## one-line format
 mfts_add_apt_repositories: []
 
-## remove old apt repository info
+## remove old apt repository info (e.g. - { name: "docker" } or a one-line string)
 mfts_remove_apt_repositories: []
 
 # host specific packages you would like to install.

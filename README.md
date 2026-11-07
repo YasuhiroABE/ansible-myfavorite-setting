@@ -43,11 +43,16 @@ Role Variables
     * These packages will be installed as default.
 
     mfts_add_apt_repositories: []
-    * setup apt repository info
-    * (e.g. "deb http://... bionic main")
+    * setup apt repository info as deb822 (*.sources) files by the deb822_repository module
+    * Each item is a dict of deb822_repository parameters ("name", "uris" and "suites" are required),
+      or a one-line string (e.g. "deb [arch=amd64 signed-by=/etc/apt/keyrings/foo.asc] https://... noble main")
+    * e.g. { name: "docker", uris: "https://download.docker.com/linux/ubuntu", suites: "noble", components: "stable", signed_by: "/etc/apt/keyrings/docker.asc" }
+    * One-line strings are also removed from the legacy *.list files written by the former apt_repository task.
+    * "ppa:..." strings are no longer supported.
 
     mfts_remove_apt_repositories: []
-    * remove old apt repository info 
+    * remove old apt repository info
+    * Each item is a dict with the "name" key, or a one-line string (same format as mfts_add_apt_repositories)
 
     mfts_additional_packages: []
     * Specified packages will be installed to the system.
