@@ -444,7 +444,7 @@
     jump: SNAT
     destination: "{{ item.dest }}"
     destination_port: "{{ item.dest_port }}"
-    to_source: "{{ item.src }}:{{ item.src_port }}"
+    to_source: "{{ item.src }}"
   with_items:
     - "{{ mfts_iptables_snat_portforwarding_rules }}"
   register: result
