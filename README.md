@@ -16,11 +16,10 @@ Requirements
 This role is tested on the following platforms.
 
 ### Ansible
-- Version 2.17
+- Version 2.21
 
 ### Distributions
-- Ubuntu 22.04
-- Ubuntu 24.04
+- Ubuntu 26.04
 
 Role Variables
 --------------
@@ -59,12 +58,12 @@ Role Variables
 
     mfts_removal_packages: []
     * Specified packages will be removed from the system.
- 
+
     mfts_locales:
       - en_US.UTF-8
       - ja_JP.UTF-8
     * The top item will also be passed to the update-locale command.
- 
+
     mfts_timezone: "Asia/Tokyo"
     * This value will be passed to the *timezone* module.
 
@@ -91,8 +90,17 @@ Role Variables
 
     mfts_lineinfile_after_copyfiles: []  ## default: state: "present", insertbefore: ""
     mfts_lineinfile_after_packages: []
-    * execute lineinfile module after copying files
+    * execute lineinfile module after copying files or installing packages
     * e.g. - { path: "/etc/ca-certificates.conf", regexp: "^local/www.example.com.crt$", line: "local/www.example.com.crt", state: "present", insertbefore: "" }
+
+    mfts_blockinfile_after_copyfiles: []  ## default: state: "present", create: false
+    mfts_blockinfile_after_packages: []
+    * execute blockinfile module after copying files or installing packages
+    * e.g.
+       - path: "/root/.ssh/authorized_keys"
+         block: |
+           ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKMzcXO0vn+qyfQPnvTba8f3E3Mvr8Wxd59Uw8HJZzRs user1@example.com
+           ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAsiu12OoGwyWtwzM53etTADfaDSr7jEtui7wwgafN3u user2@example.com
 
     mfts_replace_after_copyfiles: []
     mfts_replace_after_packages: []
@@ -136,14 +144,17 @@ Role Variables
     mfts_ufw_outgoing_forward_rules: []
     * e.g. { type: "allow", route: "yes(default)", from_ip: "192.168.1.22", from_port: "22", proto: "tcp(default)" }
 
+    mfts_ufw_masquerade_rules: []
     mfts_iptables_masquerade_rules: []
     * If set, the iptables enables ip masquerade for the specified interface. (See Note)
     * e.g. { interface: "enp1s0" }
 
+    mfts_ufw_dnat_portforwarding_rules: []
     mfts_iptables_dnat_portforwarding_rules: []
     * e.g. { in_interface: "enp1s0", incoming_port: "20022", dest_port: "22", dest: "192.168.1.22" }
 	* See Note
 
+    mfts_ufw_snat_portforwarding_rules: []
     mfts_iptables_snat_portforwarding_rules: []
     * { protocol: "tcp(default)", dest: "192.168.1.22", dest_port: "22", src: "192.168.1.1", src_port: "20022" }
 	* See Note
