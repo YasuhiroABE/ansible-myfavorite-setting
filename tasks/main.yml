@@ -376,7 +376,7 @@
   when: mfts_ufw_allow_rules | length > 0
     or mfts_ufw_service_rules | length > 0
     or mfts_iptables_masquerade_rules | length > 0
-    or mfts_ufw_enable
+    or (mfts_ufw_enable | bool)
   register: result
 
 - name: allow/deny from specific network
@@ -416,11 +416,13 @@
   become: true
   ufw:
     rule: "{{ item.type }}"
-    route: "{{ item.route | default('yes') }}"
+    route: "{{ item.route | default('yes') | bool }}"
     from_ip: "{{ item.from_ip | default('any') }}"
     to_ip: "{{ item.to_ip }}"
     to_port: "{{ item.to_port }}"
     proto: "{{ item.proto | default('tcp') }}"
+    interface_in: "{{ item.interface_in | default(omit) }}"
+    interface_out: "{{ item.interface_out | default(omit) }}"
   with_items:
     - "{{ mfts_ufw_incoming_forward_rules }}"
   register: result
@@ -430,17 +432,30 @@
   become: true
   ufw:
     rule: "{{ item.type }}"
-    route: "{{ item.route | default('yes') }}"
+    route: "{{ item.route | default('yes') | bool }}"
     to_ip: "{{ item.to_ip | default('any') }}"
     from_ip: "{{ item.from_ip }}"
     from_port: "{{ item.from_port }}"
     proto: "{{ item.proto | default('tcp') }}"
+    interface_in: "{{ item.interface_in | default(omit) }}"
+    interface_out: "{{ item.interface_out | default(omit) }}"
   with_items:
     - "{{ mfts_ufw_outgoing_forward_rules }}"
   register: result
 
-## setup iptables for masquerade
+## setup ufw subnet forwarding policy
+- name: allow/deny forwarding packets from src network to dest network
+  become: true
+  ufw:
+    rule: "{{ item.type | default('deny') }}"
+    route: "{{ item.route | default(true) | bool }}"
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+  with_items:
+    - "{{ mfts_ufw_forward_rules }}"
+  register: result
 
+## setup iptables for masquerade
 - name: Enable IP Masquerade
   become: true
   iptables:
@@ -464,7 +479,7 @@
       -A POSTROUTING -s {{ item.source }} -o {{ item.interface }} -j MASQUERADE
       COMMIT
   loop: "{{ mfts_ufw_masquerade_rules }}"
-  when: mfts_ufw_enable
+  when: mfts_ufw_enable | bool
   register: result
 
 - name: Forwarding incoming (from outside) access to internal service
@@ -492,7 +507,7 @@
       -A PREROUTING -i {{ item.in_interface }} -p {{ item.protocol | default('tcp') }} -m {{ item.protocol | default('tcp') }} --dport {{ item.incoming_port }} -j DNAT --to-destination {{ item.dest }}:{{ item.dest_port }}
       COMMIT
   loop: "{{ mfts_ufw_dnat_portforwarding_rules }}"
-  when: mfts_ufw_enable
+  when: mfts_ufw_enable | bool
   register: result
 
 - name: Set the return address for the forwarding incoming packets
@@ -520,21 +535,23 @@
       -A POSTROUTING -d {{ item.dest }} -p {{ item.protocol | default('tcp') }} -m {{ item.protocol | default('tcp') }} --dport {{ item.dest_port }} -j SNAT --to-source {{ item.src }}
       COMMIT
   loop: "{{ mfts_ufw_snat_portforwarding_rules }}"
+  when: mfts_ufw_enable | bool
   register: result
-  
+
 - name: Deny everything and enable UFW
   become: true
   ufw:
     state: enabled
     policy: deny
-  when: mfts_ufw_enable
+  when: mfts_ufw_enable | bool
   register: result
 
 - name: Enable logging
   become: true
   ufw:
     logging: '{{ [mfts_ufw_enable_logging] | select("in", ["on","off","low","medium","high","full"]) | first | default("low") }}'
-  when: mfts_ufw_enable_logging | length > 0
+  when: (mfts_ufw_enable_logging is boolean and mfts_ufw_enable_logging)
+    or (mfts_ufw_enable_logging is string and mfts_ufw_enable_logging | length > 0)
   register: result
 
 ## setup systemd
