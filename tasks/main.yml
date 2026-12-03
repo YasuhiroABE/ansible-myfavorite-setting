@@ -449,8 +449,10 @@
   ufw:
     rule: "{{ item.type | default('deny') }}"
     route: "{{ item.route | default(true) | bool }}"
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
+    src: "{{ item.src | default(omit) }}"
+    dest: "{{ item.dest | default(omit) }}"
+    interface_in: "{{ item.interface_in | default(omit) }}"
+    interface_out: "{{ item.interface_out | default(omit) }}"
   with_items:
     - "{{ mfts_ufw_forward_rules }}"
   register: result
