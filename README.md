@@ -28,7 +28,7 @@ Role Variables
 
     mfts_packages:
       - screen
-      - mlocate
+      - plocate
       - net-tools
       - dnsutils
       - iproute2
@@ -38,7 +38,6 @@ Role Variables
       - binutils
       - cron-apt
       - openssh-server
-      - openntpd
     * These packages will be installed as default.
 
     mfts_add_apt_repositories: []
@@ -123,11 +122,14 @@ Role Variables
     * install the ufw deb package
 
     mfts_ufw_enable: false
-    * If True, UFW changes the default policy to deny.
+    * If True, UFW changes the default policy to deny and enables UFW.
+    * The mfts_ufw_{masquerade,dnat_portforwarding,snat_portforwarding}_rules are applied only when this is True.
+    * The value is evaluated with the "bool" filter, so "yes"/"no" and "true"/"false" strings (e.g. from extra vars) are also accepted.
 
     mfts_ufw_enable_logging: ""
     * If True, UFW enables the logging "low" mode.
-	* The value must be one of ["on","off","low","medium","high","full",True]
+    * The value must be one of ["on","off","low","medium","high","full",True]
+    * If "" (default) or False, the logging setting is not changed.
 
     mfts_ufw_allow_rules: []
     * e.g. { type: "allow", from_ip: "10.0.0.0/8" }
@@ -140,14 +142,20 @@ Role Variables
 
     mfts_ufw_incoming_forward_rules: []
     * e.g. { type: "allow", route: "yes(default)", to_ip: "192.168.1.22", to_port: "22", proto: "tcp(default)" }
+    * interface_in and interface_out are optional.
 
     mfts_ufw_outgoing_forward_rules: []
     * e.g. { type: "allow", route: "yes(default)", from_ip: "192.168.1.22", from_port: "22", proto: "tcp(default)" }
+    * interface_in and interface_out are optional.
+
+    mfts_ufw_forward_rules: []
+    * allow/deny forwarding packets from the src network to the dest network.
+    * e.g. { type: "deny(default)", route: "yes(default)", src: "192.168.1.0/24", dest: "192.168.2.0/24" }
 
     mfts_ufw_masquerade_rules: []
     mfts_iptables_masquerade_rules: []
     * If set, the iptables enables ip masquerade for the specified interface. (See Note)
-    * e.g. { interface: "enp1s0" }
+    * e.g. { interface: "enp1s0", source: "192.168.100.0/24" }
 
     mfts_ufw_dnat_portforwarding_rules: []
     mfts_iptables_dnat_portforwarding_rules: []
@@ -156,7 +164,7 @@ Role Variables
 
     mfts_ufw_snat_portforwarding_rules: []
     mfts_iptables_snat_portforwarding_rules: []
-    * { protocol: "tcp(default)", dest: "192.168.1.22", dest_port: "22", src: "192.168.1.1", src_port: "20022" }
+    * { protocol: "tcp(default)", dest: "192.168.1.22", dest_port: "22", src: "192.168.1.1" }
 	* See Note
 
     mfts_systemd_rules: [] ## default: enabled: "no", daemon_reload: "no"
@@ -172,6 +180,7 @@ Role Variables
 Note
 ====
 All of the NAT rules must also be stored in /etc/ufw/before.rules as for the "ufw reload" can be called.
+The mfts_ufw_*_rules for NAT write these rules into /etc/ufw/before.rules only when mfts_ufw_enable is True.
 
 Dependencies
 ------------
@@ -262,7 +271,7 @@ The following YAML file can be apply to the gateway server.
         mfts_iptables_dnat_portforwarding_rules:
           - { in_interface: "enp1s0", incoming_port: "10022", dest_port: "22", dest: "10.2.0.122" }
         mfts_iptables_snat_portforwarding_rules:
-          - { dest_port: "22", dest: "10.2.0.122", src_port: "10022", src: "10.2.0.22" }
+          - { dest_port: "22", dest: "10.2.0.122", src: "10.2.0.22" }
         mfts_iptables_masquerade_rules:
           - { interface: "enp1s0", source: "10.2.0.0/24" }
         mfts_command_after_copyfiles:
