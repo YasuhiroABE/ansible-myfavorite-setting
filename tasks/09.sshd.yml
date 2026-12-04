@@ -1,0 +1,27 @@
+---
+## sshd settings (password authentication is always disabled).
+
+- name: modify the sshd listen address
+  become: true
+  lineinfile:
+    dest: /etc/ssh/sshd_config
+    regexp: "^ListenAddress"
+    line: "ListenAddress {{ mfts_sshd_listen_ipaddr }}"
+  when: mfts_sshd_listen_ipaddr | length > 0
+  register: result
+
+- name: ssh modify the config file to disable password authentication
+  become: true
+  lineinfile:
+    dest: /etc/ssh/sshd_config
+    regexp: "^PasswordAuthentication"
+    line: "PasswordAuthentication no"
+  register: result
+
+- name: enable ssh.service on systemd
+  become: true
+  systemd:
+    name: ssh
+    state: started
+    enabled: true
+  register: result

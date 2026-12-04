@@ -1,0 +1,12 @@
+---
+## sysctl settings.
+
+- name: modify /etc/sysctl.d/99-myfavorite.conf
+  become: true
+  sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_file: "{{ item.filepath | default('/etc/sysctl.d/99-myfavorite.conf') }}"
+  with_items:
+    - "{{ mfts_sysctl_rules }}"
+  register: result

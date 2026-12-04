@@ -1,0 +1,9 @@
+---
+## Post-processing shell commands.
+
+- name: post execute maintenance command using the shell module
+  become: "{{ item.become | default('no') }}"
+  shell: "{{ item.command }}"
+  with_items:
+    - "{{ mfts_command_atlast }}"
+  register: result

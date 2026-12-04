@@ -1,0 +1,7 @@
+---
+## Timezone setting.
+
+- name: setting timezone
+  become: true
+  timezone:
+    name: "{{ mfts_timezone }}"

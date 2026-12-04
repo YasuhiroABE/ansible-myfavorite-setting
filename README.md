@@ -198,6 +198,35 @@ Example Playbook
       roles:
         - YasuhiroABE.myfavorite-setting
 
+### Running a part of the role with tags
+
+Each phase is in its own file under `tasks/` and is loaded with `import_tasks`, so you can pick phases with `--tags` / `--skip-tags`.
+
+| Tag | Tasks file | Contents |
+|-----|------------|----------|
+| `hostname` | `01.hostname.yml` | hostname |
+| `before_packages`, `files` | `02.before_packages.yml` | `mfts_setup_directory`, `mfts_copy_files`, `*_after_copyfiles` |
+| `packages` | `03.packages.yml` | apt repositories, dist-upgrade, `mfts_packages`, `mfts_additional_packages`, `mfts_removal_packages` |
+| `after_packages`, `files` | `04.after_packages.yml` | `mfts_copy_files_after_packages`, `*_after_packages` |
+| `settings`, `locale` | `05.locale.yml` | `mfts_locales` |
+| `settings`, `screen` | `06.screen.yml` | `/etc/screenrc` |
+| `settings`, `timezone` | `07.timezone.yml` | `mfts_timezone` |
+| `settings`, `cron_apt` | `08.cron_apt.yml` | cron-apt config |
+| `settings`, `sshd` | `09.sshd.yml` | `mfts_sshd_listen_ipaddr`, password authentication disabled |
+| `settings`, `groups` | `10.groups.yml` | `mfts_additional_group`, `mfts_additional_groups` |
+| `settings`, `sysctl` | `11.sysctl.yml` | `mfts_sysctl_rules` |
+| `firewall` | `12.firewall.yml` | ufw rules, iptables NAT, enabling ufw, ufw logging |
+| `systemd` | `13.systemd.yml` | `mfts_systemd_rules` |
+| `cron` | `14.cron.yml` | `mfts_cronjob_rules` |
+| `command_atlast` | `15.command_atlast.yml` | `mfts_command_atlast` |
+
+    ## apply only the firewall rules
+    ansible-playbook site.yml --tags firewall
+    ## skip apt upgrade and package installation
+    ansible-playbook site.yml --skip-tags packages
+
+Some phases depend on earlier ones. For example, `cron_apt` edits files that the `cron-apt` package installs in the `packages` phase. Run the whole role at least once on a new host.
+
 ### An example playbook of ufw firewall rules for nginx
 
     - hosts: all

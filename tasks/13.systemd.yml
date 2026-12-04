@@ -1,0 +1,13 @@
+---
+## systemd units.
+
+- name: Manage systemd services
+  become: true
+  systemd:
+    name: "{{ item.name }}"
+    state: "{{ item.state }}"
+    enabled: "{{ item.enabled | default('no') }}"
+    daemon_reload: "{{ item.daemon_reload | default('no') }}"
+  with_items:
+    - "{{ mfts_systemd_rules }}"
+  register: result

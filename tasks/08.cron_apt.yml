@@ -1,0 +1,19 @@
+---
+## cron-apt settings.
+
+- name: modify dist-upgrade setting in cron-apt config file
+  become: true
+  lineinfile:
+    dest: /etc/cron-apt/action.d/3-download
+    regexp: "^dist-upgrade"
+    line: "dist-upgrade -y -o APT::Get::Show-Upgraded=true"
+  register: result
+
+- name: modify autoremove setting in cron-apt config file
+  become: true
+  lineinfile:
+    dest: /etc/cron-apt/action.d/3-download
+    insertafter: "^autoclean"
+    regexp: "^autoremove"
+    line: "autoremove -y"
+  register: result

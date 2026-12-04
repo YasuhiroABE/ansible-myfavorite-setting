@@ -1,0 +1,13 @@
+---
+## Locale settings.
+
+- name: change locales
+  become: true
+  locale_gen:
+    name: "{{ item }}"
+  with_items:
+    - "{{ mfts_locales }}"
+
+- name: exec update-locale
+  become: true
+  command: update-locale LANG="{{ mfts_locales[0] }}"

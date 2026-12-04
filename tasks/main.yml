@@ -6,590 +6,74 @@
 ## 4. Setup something (setup files, manage user and group, etc.)
 ## 5. Setup network configurations
 ## 6. Execute commands
+##
+## Each phase lives in its own file and is imported statically (import_tasks),
+## so the tags below apply to every task in that file.
+## e.g. ansible-playbook site.yml --tags firewall
+##      ansible-playbook site.yml --skip-tags packages
 
 - name: setup hostname
-  become: true
-  hostname: name="{{ mfts_hostname }}"
+  import_tasks: 01.hostname.yml
+  tags: [hostname]
 
-## copying files
-  
-- name: manage file and directory before copying files.
-  become: true
-  file:
-    path:  "{{ item.path }}"
-    state: "{{ item.state | default('file') }}"
-    owner: "{{ item.owner | default('root') }}"
-    group: "{{ item.group | default('root') }}"
-    mode:  "{{ item.mode | default('0600') }}"
-  with_items:
-    - "{{ mfts_setup_directory }}"
-  register: result
-  
-- name: copy files
-  become: true
-  copy:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
-    owner: "{{ item.owner }}"
-    group: "{{ item.group }}"
-    mode:  "{{ item.mode }}"
-  with_items:
-    - "{{ mfts_copy_files }}"
-  register: result
+## 1. before installing packages
+- name: setup files before installing packages
+  import_tasks: 02.before_packages.yml
+  tags: [before_packages, files]
 
-- name: after copying files, modify these or other files using lineinfile
-  become: true
-  lineinfile:
-    path: "{{ item.path }}"
-    state: "{{ item.state | default('present') }}"
-    regexp: "{{ item.regexp }}"
-    line: "{{ item.line }}"
-    insertbefore: "{{ item.insertbefore | default(omit) }}"
-  with_items:
-    - "{{ mfts_lineinfile_after_copyfiles }}"
-  register: result
+## 2. apt repositories and packages
+- name: setup apt repositories and packages
+  import_tasks: 03.packages.yml
+  tags: [packages]
 
-- name: after copying files, modify these or other files using blockinfile
-  become: true
-  blockinfile:
-    marker: "{{ item.marker | default('# {mark} ANSIBLE MANAGED BLOCK AFTER COPYFILES ' ~ (item.id | default(item.path))) }}"
-    state: "{{ item.state | default('present') }}"
-    path: "{{ item.path }}"
-    block: "{{ item.block }}"
-    insertbefore: "{{ item.insertbefore | default(omit) }}"
-    insertafter: "{{ item.insertafter | default(omit) }}"
-    create: "{{ item.create | default(false) }}"
-    mode: "{{ item.mode | default(omit) }}"
-    owner: "{{ item.owner | default(omit) }}"
-    group: "{{ item.group | default(omit) }}"
-  loop: "{{ mfts_blockinfile_after_copyfiles }}"
-  register: result
+## 3. after installing packages
+- name: setup files after installing packages
+  import_tasks: 04.after_packages.yml
+  tags: [after_packages, files]
 
-- name: after copying files, replace multiple lines using replace module
-  become: true
-  replace:
-    path: "{{ item.path }}"
-    regexp: "{{ item.regexp }}"
-    replace: "{{ item.replace }}"
-    after: ""
-    before: ""
-  loop: "{{ mfts_replace_after_copyfiles }}"
-  register: result
+## 4. fixed settings
+- name: setup locale
+  import_tasks: 05.locale.yml
+  tags: [settings, locale]
 
-- name: manage symbolic link after copying files
-  become: true
-  file:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
-    state: "{{ item.state | default('link') }}"
-    force: "{{ item.force | default('yes') }}"
-  with_items:
-    - "{{ mfts_setup_symlinks_after_copyfiles }}"
-  register: result
+- name: setup /etc/screenrc
+  import_tasks: 06.screen.yml
+  tags: [settings, screen]
 
-- name: after copying files, execute maintenance command using the shell module
-  become: "{{ item.become | default('no') }}"
-  shell: "{{ item.command }}"
-  with_items:
-    - "{{ mfts_command_after_copyfiles }}"
-  register: result
+- name: setup timezone
+  import_tasks: 07.timezone.yml
+  tags: [settings, timezone]
 
-## installing packages
-  
-## One-line strings in mfts_{add,remove}_apt_repositories are deleted from the legacy
-## *.list files (written by the former apt_repository task) and managed as deb822 *.sources files.
-- name: find legacy one-line apt source files
-  become: true
-  find:
-    paths: ["/etc/apt", "/etc/apt/sources.list.d"]
-    patterns: "*.list"
-  register: mfts_apt_list_files
-  when: (mfts_add_apt_repositories + mfts_remove_apt_repositories) | select("string") | length > 0
+- name: setup cron-apt
+  import_tasks: 08.cron_apt.yml
+  tags: [settings, cron_apt]
 
-- name: remove legacy one-line apt repository info
-  become: true
-  lineinfile:
-    path: "{{ item.0 }}"
-    regexp: "{{ item.1 | mfts_one_line_regex }}"
-    state: absent
-  loop: "{{ mfts_apt_list_files.files | default([]) | map(attribute='path')
-            | product((mfts_add_apt_repositories + mfts_remove_apt_repositories) | select('string')) | list }}"
-  register: result
+- name: setup sshd
+  import_tasks: 09.sshd.yml
+  tags: [settings, sshd]
 
-- name: setup apt repository info
-  become: true
-  deb822_repository:
-    name: "{{ item.name }}"
-    types: "{{ item.types | default(omit) }}"
-    uris: "{{ item.uris }}"
-    suites: "{{ item.suites }}"
-    components: "{{ item.components | default(omit) }}"
-    architectures: "{{ item.architectures | default(omit) }}"
-    languages: "{{ item.languages | default(omit) }}"
-    targets: "{{ item.targets | default(omit) }}"
-    signed_by: "{{ item.signed_by | default(omit) }}"
-    trusted: "{{ item.trusted | default(omit) }}"
-    enabled: "{{ item.enabled | default(omit) }}"
-    install_python_debian: true
-    state: present
-  loop: "{{ mfts_add_apt_repositories | mfts_deb822_repos }}"
-  register: result
+- name: setup groups
+  import_tasks: 10.groups.yml
+  tags: [settings, groups]
 
-- name: remove apt repository info
-  become: true
-  deb822_repository:
-    name: "{{ item.name }}"
-    install_python_debian: true
-    state: absent
-  loop: "{{ mfts_remove_apt_repositories | mfts_deb822_repos }}"
-  register: result
+- name: setup sysctl
+  import_tasks: 11.sysctl.yml
+  tags: [settings, sysctl]
 
-- name: install remaining packages
-  become: true
-  apt: upgrade=dist update_cache=yes
+## 5. firewall (ufw / iptables NAT)
+- name: setup firewall
+  import_tasks: 12.firewall.yml
+  tags: [firewall]
 
-- name: install packages
-  become: true
-  apt: pkg="{{ mfts_packages }}" update_cache=yes cache_valid_time=1200
+## 6. services, cron jobs and post processing
+- name: setup systemd units
+  import_tasks: 13.systemd.yml
+  tags: [systemd]
 
-- name: install additional packages
-  become: true
-  apt: pkg="{{ mfts_additional_packages }}" update_cache=yes cache_valid_time=1200
+- name: setup cron jobs
+  import_tasks: 14.cron.yml
+  tags: [cron]
 
-- name: remove packages
-  become: true
-  apt: pkg="{{ mfts_removal_packages }}" state=absent purge=yes
-
-## setup files after installing packages
-
-- name: after installing packages, copy files
-  become: true
-  copy:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
-    owner: "{{ item.owner }}"
-    group: "{{ item.group }}"
-    mode:  "{{ item.mode }}"
-  with_items:
-    - "{{ mfts_copy_files_after_packages }}"
-  register: result
-
-- name: after installing packages, modify these or other files using lineinfile
-  become: true
-  lineinfile:
-    path: "{{ item.path }}"
-    state: "{{ item.state | default('present') }}"
-    regexp: "{{ item.regexp }}"
-    line: "{{ item.line }}"
-    insertbefore: "{{ item.insertbefore | default(omit) }}"
-  with_items:
-    - "{{ mfts_lineinfile_after_packages }}"
-  register: result
-
-- name: after installing packages, modify these or other files using blockinfile
-  become: true
-  blockinfile:
-    marker: "{{ item.marker | default('# {mark} ANSIBLE MANAGED BLOCK AFTER PACKAGES ' ~ (item.id | default(item.path))) }}"
-    state: "{{ item.state | default('present') }}"
-    path: "{{ item.path }}"
-    block: "{{ item.block }}"
-    insertbefore: "{{ item.insertbefore | default(omit) }}"
-    insertafter: "{{ item.insertafter | default(omit) }}"
-    create: "{{ item.create | default(false) }}"
-    mode: "{{ item.mode | default(omit) }}"
-    owner: "{{ item.owner | default(omit) }}"
-    group: "{{ item.group | default(omit) }}"
-  loop: "{{ mfts_blockinfile_after_packages }}"
-  register: result
-
-- name: after installing packages, replace multiple lines using replace module
-  become: true
-  replace:
-    path: "{{ item.path }}"
-    regexp: "{{ item.regexp }}"
-    replace: "{{ item.replace }}"
-    after: ""
-    before: ""
-  with_items:
-    - "{{ mfts_replace_after_packages }}"
-  register: result
-
-- name: after installing packages, manage file and directory before copying files.
-  become: true
-  file:
-    path:  "{{ item.path }}"
-    state: "{{ item.state | default('file') }}"
-    owner: "{{ item.owner | default('root') }}"
-    group: "{{ item.group | default('root') }}"
-    mode:  "{{ item.mode | default('0400') }}"
-  with_items:
-    - "{{ mfts_setup_directory_after_packages }}"
-  register: result
-
-- name: manage symbolic link after installing packages
-  become: true
-  file:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
-    state: "{{ item.state | default('link') }}"
-    force: "{{ item.force | default('yes') }}"
-  with_items:
-    - "{{ mfts_setup_symlinks_after_packages }}"
-  register: result
-
-- name: after installing packages, execute maintenance command using the shell module
-  become: "{{ item.become | default('no') }}"
-  shell: "{{ item.command }}"
-  with_items:
-    - "{{ mfts_command_after_packages }}"
-  register: result
-
-## setup locale
-  
-- name: change locales
-  become: true
-  locale_gen:
-    name: "{{ item }}"
-  with_items:
-    - "{{ mfts_locales }}"
-
-- name: exec update-locale
-  become: true
-  command: update-locale LANG="{{ mfts_locales[0] }}"
-
-## setup /etc/screenrc file
-  
-- name: modify escape for screen
-  become: true
-  lineinfile:
-    dest: /etc/screenrc
-    regexp: "^escape"
-    line: 'escape "^t^t"'
-
-- name: modify hardstatus for screen
-  become: true
-  lineinfile:
-    dest: /etc/screenrc
-    regexp: "^hardstatus"
-    line: 'hardstatus alwayslastline "%-w [screen %n%?: %t%?] %+w (%Y/%m/%d %c)"'
-- name: modify shelltitle for screen
-  become: true
-  lineinfile:
-    dest: /etc/screenrc
-    regexp: "^shelltitle"
-    line: 'shelltitle  "{{ mfts_hostname }}"'
-
-## setup timezone
-    
-- name: setting timezone
-  become: true
-  timezone:
-    name: "{{ mfts_timezone }}"
-
-## setup cron-apt
-
-- name: modify dist-upgrade setting in cron-apt config file
-  become: true
-  lineinfile:
-    dest: /etc/cron-apt/action.d/3-download
-    regexp: "^dist-upgrade"
-    line: "dist-upgrade -y -o APT::Get::Show-Upgraded=true"
-  register: result
-
-- name: modify autoremove setting in cron-apt config file
-  become: true
-  lineinfile:
-    dest: /etc/cron-apt/action.d/3-download
-    insertafter: "^autoclean"
-    regexp: "^autoremove"
-    line: "autoremove -y"
-  register: result
-
-## setup sshd
-  
-- name: modify the sshd listen address
-  become: true
-  lineinfile:
-    dest: /etc/ssh/sshd_config
-    regexp: "^ListenAddress"
-    line: "ListenAddress {{ mfts_sshd_listen_ipaddr }}"
-  when: mfts_sshd_listen_ipaddr | length > 0
-  register: result
-
-- name: ssh modify the config file to disable password authentication
-  become: true
-  lineinfile:
-    dest: /etc/ssh/sshd_config
-    regexp: "^PasswordAuthentication"
-    line: "PasswordAuthentication no"
-  register: result
-
-- name: enable ssh.service on systemd
-  become: true
-  systemd:
-    name: ssh
-    state: started
-    enabled: true
-  register: result
-
-## setup user/group
-
-- name: addtional group definition
-  become: true
-  group:
-    name: "{{ item }}"
-    state: present
-  with_items:
-    - "{{ mfts_additional_group }}"
-  register: result
-
-- name: additional user groups
-  become: true
-  user:
-    name: "{{ item.user }}"
-    groups: "{{ item.groups }}"
-    append: yes
-  with_items:
-    - "{{ mfts_additional_groups }}"
-  register: result
-
-## setup sysctl
-  
-- name: modify /etc/sysctl.d/99-myfavorite.conf
-  become: true
-  sysctl:
-    name: "{{ item.name }}"
-    value: "{{ item.value }}"
-    sysctl_file: "{{ item.filepath | default('/etc/sysctl.d/99-myfavorite.conf') }}"
-  with_items:
-    - "{{ mfts_sysctl_rules }}"
-  register: result
-
-## setup ufw
-
-- name: install ufw related packages
-  become: true
-  apt:
-    pkg="{{ mfts_ufw_packages }}"
-    update_cache=yes
-    cache_valid_time=1200
-  when: mfts_ufw_allow_rules | length > 0
-    or mfts_ufw_service_rules | length > 0
-    or mfts_iptables_masquerade_rules | length > 0
-    or (mfts_ufw_enable | bool)
-  register: result
-
-- name: allow/deny from specific network
-  become: true
-  ufw:
-    rule: "{{ item.type }}"
-    from_ip: "{{ item.from_ip }}"
-  with_items:
-    - "{{ mfts_ufw_allow_rules }}"
-  register: result
-
-- name: allow/deny connection to service from the specific network
-  become: true
-  ufw:
-    rule: "{{ item.type }}"
-    port: "{{ item.port }}"
-    from_ip: "{{ item.from_ip }}"
-    to_ip: "{{ item.to_ip }}"
-    proto: "{{ item.proto | default('tcp') }}"
-  with_items:
-    - "{{ mfts_ufw_service_rules }}"
-  register: result
-
-- name: allow/deny incomming connection to the specific device
-  become: true
-  ufw:
-    rule: "{{ item.type }}"
-    port: "{{ item.port }}"
-    interface: "{{ item.interface }}"
-    direction: "{{ item.direction }}"
-    proto: "{{ item.proto | default('tcp') }}"
-  with_items:
-    - "{{ mfts_ufw_broadcast_rules }}"
-  register: result
-
-- name: allow/deny forwarding incoming packet
-  become: true
-  ufw:
-    rule: "{{ item.type }}"
-    route: "{{ item.route | default('yes') | bool }}"
-    from_ip: "{{ item.from_ip | default('any') }}"
-    to_ip: "{{ item.to_ip }}"
-    to_port: "{{ item.to_port }}"
-    proto: "{{ item.proto | default('tcp') }}"
-    interface_in: "{{ item.interface_in | default(omit) }}"
-    interface_out: "{{ item.interface_out | default(omit) }}"
-  with_items:
-    - "{{ mfts_ufw_incoming_forward_rules }}"
-  register: result
-
-## setup ufw outgoing forward rules
-- name: allow/deny forwarding outgoing packet
-  become: true
-  ufw:
-    rule: "{{ item.type }}"
-    route: "{{ item.route | default('yes') | bool }}"
-    to_ip: "{{ item.to_ip | default('any') }}"
-    from_ip: "{{ item.from_ip }}"
-    from_port: "{{ item.from_port }}"
-    proto: "{{ item.proto | default('tcp') }}"
-    interface_in: "{{ item.interface_in | default(omit) }}"
-    interface_out: "{{ item.interface_out | default(omit) }}"
-  with_items:
-    - "{{ mfts_ufw_outgoing_forward_rules }}"
-  register: result
-
-## setup ufw subnet forwarding policy
-- name: allow/deny forwarding packets from src network to dest network
-  become: true
-  ufw:
-    rule: "{{ item.type | default('deny') }}"
-    route: "{{ item.route | default(true) | bool }}"
-    src: "{{ item.src | default(omit) }}"
-    dest: "{{ item.dest | default(omit) }}"
-    interface_in: "{{ item.interface_in | default(omit) }}"
-    interface_out: "{{ item.interface_out | default(omit) }}"
-  with_items:
-    - "{{ mfts_ufw_forward_rules }}"
-  register: result
-
-## setup iptables for masquerade
-- name: Enable IP Masquerade
-  become: true
-  iptables:
-    table: nat
-    chain: POSTROUTING
-    out_interface: "{{ item.interface }}"
-    source: "{{ item.source }}"
-    jump: MASQUERADE
-  with_items:
-    - "{{ mfts_iptables_masquerade_rules }}"
-  register: result
-
-- name: Enable IP Masquerade with UFW
-  become: true
-  blockinfile:
-    marker: "# {mark} ANSIBLE MANAGED BLOCK MASQ {{ item.source }} {{ item.interface }}"
-    create: false
-    path: "/etc/ufw/before.rules"
-    block: |
-      *nat
-      -A POSTROUTING -s {{ item.source }} -o {{ item.interface }} -j MASQUERADE
-      COMMIT
-  loop: "{{ mfts_ufw_masquerade_rules }}"
-  when: mfts_ufw_enable | bool
-  register: result
-
-- name: Forwarding incoming (from outside) access to internal service
-  become: true
-  iptables:
-    table: nat
-    chain: PREROUTING
-    in_interface: "{{ item.in_interface }}"
-    protocol: "{{ item.protocol | default('tcp') }}"
-    jump: DNAT
-    destination_port: "{{ item.incoming_port }}"
-    to_destination: "{{ item.dest }}:{{ item.dest_port }}"
-  with_items:
-    - "{{ mfts_iptables_dnat_portforwarding_rules }}"
-  register: result
-
-- name: Forwarding incoming (from outside) access to internal service with UFW
-  become: true
-  blockinfile:
-    marker: "# {mark} ANSIBLE MANAGED BLOCK DNAT {{ item.dest }} {{ item.dest_port }} {{ item.in_interface }}"
-    create: false
-    path: "/etc/ufw/before.rules"
-    block: |
-      *nat
-      -A PREROUTING -i {{ item.in_interface }} -p {{ item.protocol | default('tcp') }} -m {{ item.protocol | default('tcp') }} --dport {{ item.incoming_port }} -j DNAT --to-destination {{ item.dest }}:{{ item.dest_port }}
-      COMMIT
-  loop: "{{ mfts_ufw_dnat_portforwarding_rules }}"
-  when: mfts_ufw_enable | bool
-  register: result
-
-- name: Set the return address for the forwarding incoming packets
-  become: true
-  iptables:
-    table: nat
-    chain: POSTROUTING
-    protocol: "{{ item.protocol | default('tcp') }}"
-    jump: SNAT
-    destination: "{{ item.dest }}"
-    destination_port: "{{ item.dest_port }}"
-    to_source: "{{ item.src }}"
-  with_items:
-    - "{{ mfts_iptables_snat_portforwarding_rules }}"
-  register: result
-
-- name: Set the return address for the forwarding incoming packets with UFW
-  become: true
-  blockinfile:
-    marker: "# {mark} ANSIBLE MANAGED BLOCK SNAT {{ item.src }} {{ item.dest_port }} {{ item.dest }}"
-    create: false
-    path: "/etc/ufw/before.rules"
-    block: |
-      *nat
-      -A POSTROUTING -d {{ item.dest }} -p {{ item.protocol | default('tcp') }} -m {{ item.protocol | default('tcp') }} --dport {{ item.dest_port }} -j SNAT --to-source {{ item.src }}
-      COMMIT
-  loop: "{{ mfts_ufw_snat_portforwarding_rules }}"
-  when: mfts_ufw_enable | bool
-  register: result
-
-- name: Deny everything and enable UFW
-  become: true
-  ufw:
-    state: enabled
-    policy: deny
-  when: mfts_ufw_enable | bool
-  register: result
-
-- name: Enable logging
-  become: true
-  ufw:
-    logging: '{{ [mfts_ufw_enable_logging] | select("in", ["on","off","low","medium","high","full"]) | first | default("low") }}'
-  when: (mfts_ufw_enable_logging is boolean and mfts_ufw_enable_logging)
-    or (mfts_ufw_enable_logging is string and mfts_ufw_enable_logging | length > 0)
-  register: result
-
-## setup systemd
-
-- name: Manage systemd services
-  become: true
-  systemd:
-    name: "{{ item.name }}"
-    state: "{{ item.state }}"
-    enabled: "{{ item.enabled | default('no') }}"
-    daemon_reload: "{{ item.daemon_reload | default('no') }}"
-  with_items:
-    - "{{ mfts_systemd_rules }}"
-  register: result
-
-## setup cronjobs
-- name: Manage cronjobs
-  become: True
-  cron:
-    name: "{{ item.name }}"
-    minute: "{{ item.minute | default('*') }}"
-    hour: "{{ item.hour | default('*') }}"
-    day: "{{ item.day | default('*') }}"
-    month: "{{ item.month | default('*') }}"
-    weekday: "{{ item.weekday | default('*') }}"
-    job: "{{ item.job }}"
-    state: "{{ item.state | default('present') }}"
-    user: "{{ item.user | default('root') }}"
-  with_items:
-    - "{{ mfts_cronjob_rules }}"
-  register: result
-
-## post processing tasks
-- name: post execute maintenance command using the shell module
-  become: "{{ item.become | default('no') }}"
-  shell: "{{ item.command }}"
-  with_items:
-    - "{{ mfts_command_atlast }}"
-  register: result
+- name: post processing commands
+  import_tasks: 15.command_atlast.yml
+  tags: [command_atlast]

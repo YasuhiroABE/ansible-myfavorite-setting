@@ -1,0 +1,6 @@
+---
+## Set the hostname.
+
+- name: setup hostname
+  become: true
+  hostname: name="{{ mfts_hostname }}"
