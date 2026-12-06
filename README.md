@@ -10,6 +10,8 @@ This role sets up my favorite settings for ubuntu.
 5. Setup network configurations
 6. Execute commands
 
+Each phase has its own tags, so you can run only a part of the role with `--tags` / `--skip-tags` (since v1.7.0). See [Tags](#tags).
+
 Requirements
 ------------
 
@@ -133,24 +135,31 @@ Role Variables
 
     mfts_ufw_allow_rules: []
     * e.g. { type: "allow", from_ip: "10.0.0.0/8" }
+    * interface_in and interface_out are optional.
 
     mfts_ufw_service_rules: []
     * e.g. { type: "allow", port: 22, from_ip: "10.0.0.0/8", to_ip: "192.168.1.1/32" }
+    * "type" is required. proto defaults to "tcp".
+    * port, from_ip, to_ip, to_port, from_port, interface_in and interface_out are optional (omitted if not set).
 
     mfts_ufw_broadcast_rules: []
     * e.g. { type: "allow", port: "67", interface: "enp2s0", direction: "in", proto: "tcp(default)" }
+    * type defaults to "deny".
 
     mfts_ufw_incoming_forward_rules: []
     * e.g. { type: "allow", route: "yes(default)", to_ip: "192.168.1.22", to_port: "22", proto: "tcp(default)" }
+    * type defaults to "deny". from_ip defaults to "any".
     * interface_in and interface_out are optional.
 
     mfts_ufw_outgoing_forward_rules: []
     * e.g. { type: "allow", route: "yes(default)", from_ip: "192.168.1.22", from_port: "22", proto: "tcp(default)" }
+    * type defaults to "deny". to_ip defaults to "any".
     * interface_in and interface_out are optional.
 
     mfts_ufw_forward_rules: []
     * allow/deny forwarding packets from the src network to the dest network.
     * e.g. { type: "deny(default)", route: "yes(default)", src: "192.168.1.0/24", dest: "192.168.2.0/24" }
+    * src, dest, interface_in, interface_out, proto, to_port and from_port are optional.
 
     mfts_ufw_masquerade_rules: []
     mfts_iptables_masquerade_rules: []
@@ -182,6 +191,60 @@ Note
 All of the NAT rules must also be stored in /etc/ufw/before.rules as for the "ufw reload" can be called.
 The mfts_ufw_*_rules for NAT write these rules into /etc/ufw/before.rules only when mfts_ufw_enable is True.
 
+Tags
+----
+
+Since v1.7.0, the tasks are split into one file per phase under `tasks/`, and `tasks/main.yml` loads them with `import_tasks` (static import).
+The tags on each `import_tasks` apply to every task in that file, so you can run or skip phases with `--tags` / `--skip-tags`.
+
+### Tag list
+
+The phases run from top to bottom in this order.
+
+| Tag | Tasks file | Contents |
+|-----|------------|----------|
+| `hostname` | `01.hostname.yml` | `mfts_hostname` |
+| `before_packages`, `files` | `02.before_packages.yml` | `mfts_setup_directory`, `mfts_copy_files`, `*_after_copyfiles` |
+| `packages` | `03.packages.yml` | apt repositories, dist-upgrade, `mfts_packages`, `mfts_additional_packages`, `mfts_removal_packages` |
+| `after_packages`, `files` | `04.after_packages.yml` | `mfts_copy_files_after_packages`, `*_after_packages` |
+| `settings`, `locale` | `05.locale.yml` | `mfts_locales` |
+| `settings`, `screen` | `06.screen.yml` | `/etc/screenrc` |
+| `settings`, `timezone` | `07.timezone.yml` | `mfts_timezone` |
+| `settings`, `cron_apt` | `08.cron_apt.yml` | cron-apt config |
+| `settings`, `sshd` | `09.sshd.yml` | `mfts_sshd_listen_ipaddr`, password authentication disabled |
+| `settings`, `groups` | `10.groups.yml` | `mfts_additional_group`, `mfts_additional_groups` |
+| `settings`, `sysctl` | `11.sysctl.yml` | `mfts_sysctl_rules` |
+| `firewall` | `12.firewall.yml` | `mfts_ufw_*`, `mfts_iptables_*` (ufw rules, iptables NAT, enabling ufw, ufw logging) |
+| `systemd` | `13.systemd.yml` | `mfts_systemd_rules` |
+| `cron` | `14.cron.yml` | `mfts_cronjob_rules` |
+| `command_atlast` | `15.command_atlast.yml` | `mfts_command_atlast` |
+
+* `files` selects both phases of copying files (`before_packages` and `after_packages`).
+* `settings` selects all of the fixed settings (`locale`, `screen`, `timezone`, `cron_apt`, `sshd`, `groups`, `sysctl`).
+
+### Examples
+
+    ## list the tags and the tasks which will be executed
+    ansible-playbook site.yml --list-tags
+    ansible-playbook site.yml --tags firewall --list-tasks
+
+    ## apply only the firewall rules
+    ansible-playbook site.yml --tags firewall
+
+    ## apply only the sshd and sysctl settings
+    ansible-playbook site.yml --tags sshd,sysctl
+
+    ## skip apt upgrade and package installation
+    ansible-playbook site.yml --skip-tags packages
+
+    ## check the changes of the firewall phase without applying them
+    ansible-playbook site.yml --tags firewall --check --diff
+
+### Notes
+
+* Some phases depend on earlier ones. For example, `cron_apt` edits files that the `cron-apt` package installs in the `packages` phase, and `systemd` may start services that are installed in the `packages` phase. Run the whole role at least once on a new host.
+* The tag names are not prefixed, so they may match the tags of other roles in the same playbook. Use `--list-tasks` to check which tasks will be executed.
+
 Dependencies
 ------------
 
@@ -197,35 +260,6 @@ Example Playbook
         mfts_sshd_listen_ipaddr: 192.168.0.1
       roles:
         - YasuhiroABE.myfavorite-setting
-
-### Running a part of the role with tags
-
-Each phase is in its own file under `tasks/` and is loaded with `import_tasks`, so you can pick phases with `--tags` / `--skip-tags`.
-
-| Tag | Tasks file | Contents |
-|-----|------------|----------|
-| `hostname` | `01.hostname.yml` | hostname |
-| `before_packages`, `files` | `02.before_packages.yml` | `mfts_setup_directory`, `mfts_copy_files`, `*_after_copyfiles` |
-| `packages` | `03.packages.yml` | apt repositories, dist-upgrade, `mfts_packages`, `mfts_additional_packages`, `mfts_removal_packages` |
-| `after_packages`, `files` | `04.after_packages.yml` | `mfts_copy_files_after_packages`, `*_after_packages` |
-| `settings`, `locale` | `05.locale.yml` | `mfts_locales` |
-| `settings`, `screen` | `06.screen.yml` | `/etc/screenrc` |
-| `settings`, `timezone` | `07.timezone.yml` | `mfts_timezone` |
-| `settings`, `cron_apt` | `08.cron_apt.yml` | cron-apt config |
-| `settings`, `sshd` | `09.sshd.yml` | `mfts_sshd_listen_ipaddr`, password authentication disabled |
-| `settings`, `groups` | `10.groups.yml` | `mfts_additional_group`, `mfts_additional_groups` |
-| `settings`, `sysctl` | `11.sysctl.yml` | `mfts_sysctl_rules` |
-| `firewall` | `12.firewall.yml` | ufw rules, iptables NAT, enabling ufw, ufw logging |
-| `systemd` | `13.systemd.yml` | `mfts_systemd_rules` |
-| `cron` | `14.cron.yml` | `mfts_cronjob_rules` |
-| `command_atlast` | `15.command_atlast.yml` | `mfts_command_atlast` |
-
-    ## apply only the firewall rules
-    ansible-playbook site.yml --tags firewall
-    ## skip apt upgrade and package installation
-    ansible-playbook site.yml --skip-tags packages
-
-Some phases depend on earlier ones. For example, `cron_apt` edits files that the `cron-apt` package installs in the `packages` phase. Run the whole role at least once on a new host.
 
 ### An example playbook of ufw firewall rules for nginx
 
@@ -307,6 +341,18 @@ The following YAML file can be apply to the gateway server.
           - { command: "/usr/sbin/iptables-save | tee /etc/iptables/rules.v4", become: "yes" }
       roles:
         - YasuhiroABE.myfavorite-setting
+
+Change Log
+----------
+
+### v1.7.0
+
+* `tasks/main.yml` is split into numbered phase files (`tasks/NN.<phase>.yml`) and each phase has tags. See [Tags](#tags).
+* Firewall (`mfts_ufw_*`) rules:
+  * `mfts_ufw_allow_rules` accepts `interface_in` and `interface_out`.
+  * `mfts_ufw_service_rules`: `port`, `from_ip` and `to_ip` are now optional, and `interface_in`, `interface_out`, `to_port` and `from_port` are accepted.
+  * `mfts_ufw_broadcast_rules`, `mfts_ufw_incoming_forward_rules` and `mfts_ufw_outgoing_forward_rules`: `type` defaults to `"deny"`.
+  * `mfts_ufw_forward_rules` accepts `proto`, `to_port` and `from_port`.
 
 License
 -------
