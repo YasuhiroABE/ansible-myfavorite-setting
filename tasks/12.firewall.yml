@@ -18,6 +18,8 @@
   ufw:
     rule: "{{ item.type }}"
     from_ip: "{{ item.from_ip }}"
+    interface_in: "{{ item.interface_in | default(omit) }}"
+    interface_out: "{{ item.interface_out | default(omit) }}"
   with_items:
     - "{{ mfts_ufw_allow_rules }}"
   register: result
@@ -26,10 +28,14 @@
   become: true
   ufw:
     rule: "{{ item.type }}"
-    port: "{{ item.port }}"
-    from_ip: "{{ item.from_ip }}"
-    to_ip: "{{ item.to_ip }}"
+    port: "{{ item.port | default(omit) }}"
+    from_ip: "{{ item.from_ip | default(omit) }}"
+    to_ip: "{{ item.to_ip | default(omit) }}"
     proto: "{{ item.proto | default('tcp') }}"
+    interface_in: "{{ item.interface_in | default(omit) }}"
+    interface_out: "{{ item.interface_out | default(omit) }}"
+    to_port: "{{ item.to_port | default(omit) }}"
+    from_port: "{{ item.to_port | default(omit) }}"
   with_items:
     - "{{ mfts_ufw_service_rules }}"
   register: result
@@ -37,7 +43,7 @@
 - name: allow/deny incomming connection to the specific device
   become: true
   ufw:
-    rule: "{{ item.type }}"
+    rule: "{{ item.type | default('deny') }}"
     port: "{{ item.port }}"
     interface: "{{ item.interface }}"
     direction: "{{ item.direction }}"
@@ -49,7 +55,7 @@
 - name: allow/deny forwarding incoming packet
   become: true
   ufw:
-    rule: "{{ item.type }}"
+    rule: "{{ item.type | default('deny') }}"
     route: "{{ item.route | default('yes') | bool }}"
     from_ip: "{{ item.from_ip | default('any') }}"
     to_ip: "{{ item.to_ip }}"
@@ -65,7 +71,7 @@
 - name: allow/deny forwarding outgoing packet
   become: true
   ufw:
-    rule: "{{ item.type }}"
+    rule: "{{ item.type | default('deny') }}"
     route: "{{ item.route | default('yes') | bool }}"
     to_ip: "{{ item.to_ip | default('any') }}"
     from_ip: "{{ item.from_ip }}"
@@ -87,6 +93,9 @@
     dest: "{{ item.dest | default(omit) }}"
     interface_in: "{{ item.interface_in | default(omit) }}"
     interface_out: "{{ item.interface_out | default(omit) }}"
+    proto: "{{ item.proto | default(omit) }}"
+    to_port: "{{ item.to_port | default(omit) }}"
+    from_port: "{{ item.from_port | default(omit) }}"
   with_items:
     - "{{ mfts_ufw_forward_rules }}"
   register: result
