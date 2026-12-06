@@ -35,7 +35,7 @@
     interface_in: "{{ item.interface_in | default(omit) }}"
     interface_out: "{{ item.interface_out | default(omit) }}"
     to_port: "{{ item.to_port | default(omit) }}"
-    from_port: "{{ item.to_port | default(omit) }}"
+    from_port: "{{ item.from_port | default(omit) }}"
   with_items:
     - "{{ mfts_ufw_service_rules }}"
   register: result
