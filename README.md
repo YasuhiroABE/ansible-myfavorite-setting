@@ -345,6 +345,11 @@ The following YAML file can be apply to the gateway server.
 Change Log
 ----------
 
+### v1.7.1
+
+* Fix `mfts_ufw_service_rules`: `from_port` was set from the value of `to_port`. It now uses `from_port` of each item.
+* Update `README.md`: add the [Tags](#tags) section and this change log, and describe the optional keys and default values of the `mfts_ufw_*` rules.
+
 ### v1.7.0
 
 * `tasks/main.yml` is split into numbered phase files (`tasks/NN.<phase>.yml`) and each phase has tags. See [Tags](#tags).
