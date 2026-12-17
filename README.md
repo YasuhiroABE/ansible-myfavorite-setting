@@ -105,7 +105,12 @@ Role Variables
 
     mfts_replace_after_copyfiles: []
     mfts_replace_after_packages: []
-    # e.g. - { path: "/sbin/dhclient-script", regexp: "^.*make_resolv_conf$", replace: "echo make_resolv_conf", before: "", after: "" }
+    * execute replace module after copying files or installing packages
+    * "before" and "after" are optional regular expressions. Only the text before/after the match (or between "after" and "before") is replaced.
+    * e.g. - { path: "/sbin/dhclient-script", regexp: "^.*make_resolv_conf$", replace: "echo make_resolv_conf" }
+    * e.g. - { path: "/etc/example.conf", regexp: "^port=.*$", replace: "port=8080", after: "\\[server\\]", before: "\\[client\\]" }
+    * To use facts in the value, refer to them through ansible_facts without the "ansible_" prefix (see "Using facts in variables").
+    * e.g. - { path: "/etc/netplan/01-enp0s25.yaml", regexp: "__ANSIBLE_HOST_IP__", replace: "{{ ansible_facts['default_ipv4']['address'] }}" }
 
     mfts_setup_symlinks_after_copyfiles: []
     mfts_setup_symlinks_after_packages: []
@@ -261,6 +266,19 @@ Example Playbook
       roles:
         - YasuhiroABE.myfavorite-setting
 
+### Using facts in variables
+
+The top-level fact variables, such as `ansible_default_ipv4`, are deprecated and will not be injected by default from ansible-core 2.24.
+Use the `ansible_facts` dictionary, without the `ansible_` prefix, in the values passed to this role.
+
+    ## deprecated
+    replace: "{{ hostvars[inventory_hostname]['ansible_default_ipv4']['address'] }}"
+
+    ## recommended
+    replace: "{{ ansible_facts['default_ipv4']['address'] }}"
+
+Connection variables, such as `ansible_host` and `ansible_user`, are not facts and can be used as before.
+
 ### An example playbook of ufw firewall rules for nginx
 
     - hosts: all
@@ -344,6 +362,11 @@ The following YAML file can be apply to the gateway server.
 
 Change Log
 ----------
+
+### Unreleased
+
+* Fix `mfts_replace_after_copyfiles` and `mfts_replace_after_packages`: `before` and `after` of each item were ignored. They are now passed to the replace module and can be omitted.
+* Update `README.md`: describe how to refer to facts through `ansible_facts`. See [Using facts in variables](#using-facts-in-variables).
 
 ### v1.7.1
 

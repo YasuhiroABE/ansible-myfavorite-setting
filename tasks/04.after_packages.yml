@@ -47,8 +47,8 @@
     path: "{{ item.path }}"
     regexp: "{{ item.regexp }}"
     replace: "{{ item.replace }}"
-    after: ""
-    before: ""
+    after: "{{ item.after | default(omit) }}"
+    before: "{{ item.before | default(omit) }}"
   with_items:
     - "{{ mfts_replace_after_packages }}"
   register: result

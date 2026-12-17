@@ -65,7 +65,8 @@ mfts_lineinfile_after_packages: []
 mfts_blockinfile_after_copyfiles: []
 mfts_blockinfile_after_packages: []
 
-# e.g. - { path: "/sbin/dhclient-script", regexp: "^.*make_resolv_conf$", replace: "echo make_resolv_conf", before: "", after: "" }
+# e.g. - { path: "/sbin/dhclient-script", regexp: "^.*make_resolv_conf$", replace: "echo make_resolv_conf" }
+# e.g. - { path: "/etc/example.conf", regexp: "^port=.*$", replace: "port=8080", after: "\\[server\\]", before: "\\[client\\]" }
 mfts_replace_after_copyfiles: []
 mfts_replace_after_packages: []
 

@@ -59,8 +59,8 @@
     path: "{{ item.path }}"
     regexp: "{{ item.regexp }}"
     replace: "{{ item.replace }}"
-    after: ""
-    before: ""
+    after: "{{ item.after | default(omit) }}"
+    before: "{{ item.before | default(omit) }}"
   loop: "{{ mfts_replace_after_copyfiles }}"
   register: result
 
